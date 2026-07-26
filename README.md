@@ -73,6 +73,14 @@ From the cache size screen, you can run cleanup operations:
 
 After cleanup, the cache size is re-fetched automatically.
 
+## Screenshots
+
+### Main Menu
+![Screenshot 1](pictures/shot01.png)
+
+### Update Selection
+![Screenshot 2](pictures/shot02.png)
+
 ## Requirements
 
 - Arch Linux
