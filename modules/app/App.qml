@@ -61,7 +61,10 @@ FloatingWindow {
             const lines = cacheProc.rawOutput.trim().split("\n")
             let size = ""
             for (let i = lines.length - 1; i >= 0; i--) {
-                const m = lines[i].trim().match(/^([\d.]+[KMGTP]?)\s+/)
+                const trimmed = lines[i].trim()
+                if (!trimmed) continue
+                // Match size at start: "123M", "1.5G", etc.
+                const m = trimmed.match(/^([\d.]+[KMGTP]?)\s+/)
                 if (m) {
                     size = m[1]
                     break
@@ -84,9 +87,10 @@ FloatingWindow {
                 : ["du", "-sh", "/var/cache/pacman/pkg/"]
 
         if (pw) {
-            const escaped = pw.replace(/'/g, "'\\''")
-            const argsStr = cmd.map(a => "'" + a.replace(/'/g, "'\\''") + "'").join(" ")
-            cacheProc.command = ["sh", "-c", "echo '" + escaped + "' | sudo -S " + argsStr + " 2>&1"]
+            // Build command with proper escaping for echo + sudo -S
+            const escaped = pw.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")
+            const argsStr = cmd.map(a => "\"" + a.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"").join(" ")
+            cacheProc.command = ["sh", "-c", "echo \"" + escaped + "\" | sudo -S " + argsStr + " 2>&1"]
         } else {
             cacheProc.command = ["sudo", ...cmd]
         }
@@ -237,7 +241,7 @@ FloatingWindow {
                 root.screen = cacheActionType ? "menu" : "selection"
                 cacheActionType = ""
             } else if (root.screen === "noUpdates") {
-                Qt.quit()
+                root.screen = "menu"
             } else if (root.screen === "menu") {
                 Qt.quit()
             } else if (root.screen === "packageList") {
@@ -472,37 +476,37 @@ FloatingWindow {
                 text: "System is fully up to date!"
             }
 
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.dim
-                text: "No updates available — press Q or Esc to exit"
-            }
+             Text {
+                 Layout.alignment: Qt.AlignHCenter
+                 font.family: Theme.fontMono
+                 font.pixelSize: Theme.fontSizeSmall
+                 color: Theme.dim
+                 text: "No updates available — press Esc to go back"
+             }
 
-            Item { Layout.fillHeight: true }
+             Item { Layout.fillHeight: true }
 
-            Rectangle {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: Theme.spacingLarge
-                width: 120
-                height: 32
-                radius: Theme.borderRadiusSmall
-                color: Theme.surfaceAlt
+             Rectangle {
+                 Layout.alignment: Qt.AlignHCenter
+                 Layout.bottomMargin: Theme.spacingLarge
+                 width: 120
+                 height: 32
+                 radius: Theme.borderRadiusSmall
+                 color: Theme.surfaceAlt
 
-                Text {
-                    anchors.centerIn: parent
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.bold: true
-                    color: Theme.dim
-                    text: "Close (Esc)"
-                }
+                 Text {
+                     anchors.centerIn: parent
+                     font.family: Theme.fontMono
+                     font.pixelSize: Theme.fontSizeSmall
+                     font.bold: true
+                     color: Theme.dim
+                     text: "Back (Esc)"
+                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Qt.quit()
+                 MouseArea {
+                     anchors.fill: parent
+                     cursorShape: Qt.PointingHandCursor
+                     onClicked: root.screen = "menu"
                 }
 
                 Behavior on color {
