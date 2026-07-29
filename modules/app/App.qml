@@ -37,6 +37,7 @@ FloatingWindow {
     property string cacheActionType: "" // "", "size", "cleanSc", "cleanScc"
     property bool cacheCleanRunning: false
     property string cacheCleanOutput: ""
+    property string cacheSudoPassword: "" // saved pw for re-fetch after cleanup
 
     Process {
         id: cacheProc
@@ -55,7 +56,7 @@ FloatingWindow {
                 // cleanup finished — now re-fetch size
                 root.cacheCleanRunning = false
                 root.cacheActionType = "size"
-                root.runCacheCommand(root.passwordInput)
+                root.runCacheCommand(root.cacheSudoPassword)
                 return
             }
             const lines = cacheProc.rawOutput.trim().split("\n")
@@ -63,8 +64,9 @@ FloatingWindow {
             for (let i = lines.length - 1; i >= 0; i--) {
                 const trimmed = lines[i].trim()
                 if (!trimmed) continue
-                // Match size at start: "123M", "1.5G", etc.
-                const m = trimmed.match(/^([\d.]+[KMGTP]?)\s+/)
+                // Match size pattern anywhere in line: "123M", "1.5G", etc.
+                // (sudo -S prompt may be prepended on same line via 2>&1)
+                const m = trimmed.match(/([\d.]+[KMGTP])\s*\t/)
                 if (m) {
                     size = m[1]
                     break
@@ -78,6 +80,7 @@ FloatingWindow {
     function runCacheCommand(pw: string): void {
         cacheSizeResult = ""
         cacheProc.rawOutput = ""
+        root.cacheSudoPassword = pw
         root.screen = "scanning"
 
         const cmd = root.cacheActionType === "cleanSc"
