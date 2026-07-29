@@ -86,14 +86,10 @@ FloatingWindow {
                 ? ["pacman", "-Scc", "--noconfirm"]
                 : ["du", "-sh", "/var/cache/pacman/pkg/"]
 
-        if (pw) {
-            // Build command with proper escaping for echo + sudo -S
-            const escaped = pw.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")
-            const argsStr = cmd.map(a => "\"" + a.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"").join(" ")
-            cacheProc.command = ["sh", "-c", "echo \"" + escaped + "\" | sudo -S " + argsStr + " 2>&1"]
-        } else {
-            cacheProc.command = ["sudo", ...cmd]
-        }
+        // Always pipe password via sudo -S (empty string if no password cached)
+        const escaped = (pw || "").replace(/'/g, "'\\''")
+        const argsStr = cmd.map(a => "'" + a.replace(/'/g, "'\\''") + "'").join(" ")
+        cacheProc.command = ["sh", "-c", "echo '" + escaped + "' | sudo -S " + argsStr + " 2>&1"]
         cacheProc.running = true
     }
 
