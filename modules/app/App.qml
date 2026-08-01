@@ -65,7 +65,6 @@ FloatingWindow {
                 const trimmed = lines[i].trim()
                 if (!trimmed) continue
                 // Match size pattern anywhere in line: "123M", "1.5G", etc.
-                // (sudo -S prompt may be prepended on same line via 2>&1)
                 const m = trimmed.match(/([\d.]+[KMGTP])\s*\t/)
                 if (m) {
                     size = m[1]
@@ -89,10 +88,14 @@ FloatingWindow {
                 ? ["pacman", "-Scc", "--noconfirm"]
                 : ["du", "-sh", "/var/cache/pacman/pkg/"]
 
-        // Always pipe password via sudo -S (empty string if no password cached)
-        const escaped = (pw || "").replace(/'/g, "'\\''")
         const argsStr = cmd.map(a => "'" + a.replace(/'/g, "'\\''") + "'").join(" ")
-        cacheProc.command = ["sh", "-c", "echo '" + escaped + "' | sudo -S " + argsStr + " 2>&1"]
+        const needsSudo = root.cacheActionType !== "size"
+        if (needsSudo) {
+            const escaped = (pw || "").replace(/'/g, "'\\''")
+            cacheProc.command = ["sh", "-c", "echo '" + escaped + "' | sudo -S " + argsStr + " 2>&1"]
+        } else {
+            cacheProc.command = ["sh", "-c", argsStr + " 2>&1"]
+        }
         cacheProc.running = true
     }
 
@@ -133,22 +136,15 @@ FloatingWindow {
         }
         function onSudoCheckResult(available: bool): void {
             if (root.cacheActionType) {
-                if (available) {
-                    if (root.cacheActionType !== "size") {
-                        root.cacheCleanRunning = true
-                    }
+                if (root.cacheActionType === "size") {
                     root.runCacheCommand("")
                 } else {
                     root.showSudoPrompt = true
                     root.screen = "password"
                 }
             } else {
-                if (available) {
-                    Updater.startUpdate(root.updateTarget === "all" ? "all" : root.updateTarget, "")
-                } else {
-                    root.showSudoPrompt = true
-                    root.screen = "password"
-                }
+                root.showSudoPrompt = true
+                root.screen = "password"
             }
         }
     }
@@ -166,7 +162,8 @@ FloatingWindow {
             Qt.callLater(() => Scanner.listInstalled())
         } else if (action === "cache") {
             cacheActionType = "size"
-            Updater.checkSudo()
+            root.cacheSudoPassword = ""
+            root.runCacheCommand("")
         } else if (action === "quit") {
             Qt.quit()
         }
@@ -200,8 +197,8 @@ FloatingWindow {
         root.updateBadgeText = ""
         root.updatePhaseLabel = ""
         root.updatePhaseIcon = ""
-        root.screen = "updating"
-        Updater.checkSudo()
+        root.showSudoPrompt = true
+        root.screen = "password"
     }
 
     function submitPassword(): void {
@@ -1260,11 +1257,12 @@ FloatingWindow {
                             hoverEnabled: true
                             onEntered: parent.color = Theme.surfaceHighlight
                             onExited: parent.color = Theme.surfaceHover
-                            onClicked: {
-                                root.cacheActionType = "cleanSc"
-                                root.cacheCleanRunning = true
-                                Updater.checkSudo()
-                            }
+                             onClicked: {
+                                 root.cacheActionType = "cleanSc"
+                                 root.cacheCleanRunning = true
+                                 root.showSudoPrompt = true
+                                 root.screen = "password"
+                             }
                         }
 
                         Behavior on color {
@@ -1308,11 +1306,12 @@ FloatingWindow {
                             hoverEnabled: true
                             onEntered: parent.color = Theme.surfaceHighlight
                             onExited: parent.color = Theme.surfaceHover
-                            onClicked: {
-                                root.cacheActionType = "cleanScc"
-                                root.cacheCleanRunning = true
-                                Updater.checkSudo()
-                            }
+                             onClicked: {
+                                 root.cacheActionType = "cleanScc"
+                                 root.cacheCleanRunning = true
+                                 root.showSudoPrompt = true
+                                 root.screen = "password"
+                             }
                         }
 
                         Behavior on color {

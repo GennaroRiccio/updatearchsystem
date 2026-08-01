@@ -107,6 +107,9 @@ Singleton {
     function buildSudoCmd(args: var): var {
         const escaped = password.replace(/'/g, "'\\''")
         const argsStr = args.map(a => "'" + a.replace(/'/g, "'\\''") + "'").join(" ")
+        if (password.length === 0) {
+            return ["sh", "-c", "sudo -n " + argsStr + " 2>&1"]
+        }
         return ["sh", "-c", "echo '" + escaped + "' | sudo -S " + argsStr + " 2>&1"]
     }
 
