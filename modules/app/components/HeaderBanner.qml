@@ -77,7 +77,7 @@ Item {
                 font.pixelSize: Theme.fontSizeSmall
                 font.bold: true
                 color: Theme.accent
-                text: "v1.3"
+                text: "v1.4"
             }
         }
     }
