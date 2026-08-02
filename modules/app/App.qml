@@ -38,6 +38,7 @@ FloatingWindow {
     property bool cacheCleanRunning: false
     property string cacheCleanOutput: ""
     property string cacheSudoPassword: "" // saved pw for re-fetch after cleanup
+    property string packageListSearch: ""
 
     Process {
         id: cacheProc
@@ -169,6 +170,12 @@ FloatingWindow {
         }
     }
 
+    function filterPackages(list: var, term: string): var {
+        if (!term || !term.length) return list
+        const lower = term.toLowerCase()
+        return list.filter(pkg => pkg.name.toLowerCase().includes(lower))
+    }
+
     function buildPackageList(scanned: var): var {
         const items = []
         items.push({ name: "Update All Packages", category: "all", description: scanned.length + " packages", source: "", oldVersion: "", newVersion: "" })
@@ -241,7 +248,11 @@ FloatingWindow {
             } else if (root.screen === "menu") {
                 Qt.quit()
             } else if (root.screen === "packageList") {
-                root.screen = "menu"
+                if (root.packageListSearch.length > 0) {
+                    root.packageListSearch = ""
+                } else {
+                    root.screen = "menu"
+                }
             } else if (root.screen === "cacheSize") {
                 if (root.cacheCleanRunning) {
                     root.cacheActionType = ""
@@ -1365,6 +1376,68 @@ FloatingWindow {
         ColumnLayout {
             spacing: Theme.spacingTight
 
+            // Search bar
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacingSmall
+
+                Rectangle {
+                    Layout.preferredWidth: 320
+                    Layout.preferredHeight: 26
+                    radius: Theme.borderRadiusSmall
+                    color: packageSearchField.activeFocus ? Theme.surfaceHover : Theme.surfaceAlt
+                    border { color: packageSearchField.activeFocus ? Theme.cyan : Theme.border; width: 1 }
+
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+
+                    TextInput {
+                        id: packageSearchField
+                        anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.fg
+                        text: root.packageListSearch
+                        activeFocusOnPress: true
+                        selectByMouse: true
+                        onTextChanged: root.packageListSearch = text
+
+                        Keys.onEscapePressed: {
+                            if (root.packageListSearch.length > 0) {
+                                root.packageListSearch = ""
+                            } else {
+                                root.screen = "menu"
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.dim
+                        text: "Search packages  (press / to focus)"
+                        visible: packageSearchField.text.length === 0
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Text {
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.dim
+                    text: root.filterPackages(Scanner.installedNative, root.packageListSearch).length + " / " +
+                          root.filterPackages(Scanner.installedForeign, root.packageListSearch).length
+                    visible: root.packageListSearch.length > 0
+                }
+            }
+
+            Shortcut {
+                sequence: "/"
+                enabled: root.screen === "packageList" && !packageSearchField.activeFocus
+                onActivated: packageSearchField.forceActiveFocus()
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spacingNormal
@@ -1380,14 +1453,9 @@ FloatingWindow {
                         font.pixelSize: Theme.fontSizeNormal
                         font.bold: true
                         color: Theme.cyan
-                        text: "PACMAN"
-                    }
-                    Text {
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeNormal
-                        font.bold: true
-                        color: Theme.fg
-                        text: String(Scanner.installedNative.length)
+                        text: root.packageListSearch.length > 0
+                            ? "PACMAN  [" + root.filterPackages(Scanner.installedNative, root.packageListSearch).length + "/" + Scanner.installedNative.length + "]"
+                            : "PACMAN  [" + Scanner.installedNative.length + "]"
                     }
                 }
 
@@ -1402,14 +1470,9 @@ FloatingWindow {
                         font.pixelSize: Theme.fontSizeNormal
                         font.bold: true
                         color: Theme.orange
-                        text: "AUR"
-                    }
-                    Text {
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeNormal
-                        font.bold: true
-                        color: Theme.fg
-                        text: String(Scanner.installedForeign.length)
+                        text: root.packageListSearch.length > 0
+                            ? "AUR  [" + root.filterPackages(Scanner.installedForeign, root.packageListSearch).length + "/" + Scanner.installedForeign.length + "]"
+                            : "AUR  [" + Scanner.installedForeign.length + "]"
                     }
                 }
 
@@ -1460,14 +1523,16 @@ FloatingWindow {
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
                                     color: Theme.cyan
-                                    text: "PACMAN  [" + Scanner.installedNative.length + "]"
+                                     text: root.packageListSearch.length > 0
+                                    ? "PACMAN  [" + root.filterPackages(Scanner.installedNative, root.packageListSearch).length + "/" + Scanner.installedNative.length + "]"
+                                    : "PACMAN  [" + Scanner.installedNative.length + "]"
                                 }
                             }
 
                             ListView {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                model: Scanner.installedNative
+                                model: root.filterPackages(Scanner.installedNative, root.packageListSearch)
                                 clip: true
                                 focus: root.packageListFocus === 0
 
@@ -1550,14 +1615,16 @@ FloatingWindow {
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold: true
                                     color: Theme.orange
-                                    text: "AUR  [" + Scanner.installedForeign.length + "]"
+                                     text: root.packageListSearch.length > 0
+                                    ? "AUR  [" + root.filterPackages(Scanner.installedForeign, root.packageListSearch).length + "/" + Scanner.installedForeign.length + "]"
+                                    : "AUR  [" + Scanner.installedForeign.length + "]"
                                 }
                             }
 
                             ListView {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                model: Scanner.installedForeign
+                                model: root.filterPackages(Scanner.installedForeign, root.packageListSearch)
                                 clip: true
                                 focus: root.packageListFocus === 1
 
